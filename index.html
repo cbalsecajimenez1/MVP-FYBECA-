@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fybeca+ - MVP Prototipo Full</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'fybeca': {
+                            red: '#E3001B',
+                            blue: '#0037b6',
+                            dark: '#002680',
+                            green: '#00A650',
+                            yellow: '#F5B617',
+                            light: '#F8F9FA',
+                            gray: '#F0F2F5',
+                            border: '#E5E7EB'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        serif: ['Georgia', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { margin: 0; background-color: #F8F9FA; color: #2B2B2B; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #F8F9FA; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #E3001B; }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        .scale-in { animation: scaleIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+        
+        .map-container {
+            background-image: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&q=80&w=800');
+            background-size: cover;
+            background-position: center;
+            cursor: move;
+        }
+        
+        /* Estilo tipo Word para el blog */
+        .word-doc {
+            background: white;
+            padding: 40px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 1px solid #e5e7eb;
+            min-height: 500px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Base de Datos Falsa - Farmacia
+        const PRODUCTS = [
+            { id: 1, name: "Vitamina C 1000mg", category: "Inmunidad", price: 15.50, image: "https://images.unsplash.com/photo-1640552435555-5283f582098d?auto=format&fit=crop&q=80&w=400" },
+            { id: 2, name: "Paracetamol 500mg", category: "Analgésicos", price: 3.25, image: "https://images.unsplash.com/photo-1584308666744-24d5e478ac5c?auto=format&fit=crop&q=80&w=400" },
+            { id: 3, name: "Crema Suncare FPS 50", category: "Dermatología", price: 22.00, image: "https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&q=80&w=400" },
+            { id: 4, name: "Losartán Potásico 50mg", category: "Medicina Crónica", price: 12.50, image: "https://images.unsplash.com/photo-1583947581924-860bda6a45df?auto=format&fit=crop&q=80&w=400" },
+            { id: 5, name: "Ibuprofeno 400mg", category: "Analgésicos", price: 4.50, image: "https://images.unsplash.com/photo-1628771065518-0d82f1938462?auto=format&fit=crop&q=80&w=400" },
+            { id: 6, name: "Shampoo Control Caspa", category: "Cuidado Personal", price: 9.00, image: "https://images.unsplash.com/photo-1585435557343-3b092031a831?auto=format&fit=crop&q=80&w=400" },
+        ];
+
+        // Base de Datos Falsa - Compras Generales (Retail 40 productos)
+        const RETAIL_CATEGORIES = ["Alimentos", "Hogar", "Snacks", "Electrodomésticos"];
+        const RETAIL_IMAGES = [
+            "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400", // Alimentos
+            "https://images.unsplash.com/photo-1585863155799-fa20d1822180?auto=format&fit=crop&q=80&w=400", // Hogar
+            "https://images.unsplash.com/photo-1621592070381-80ecf720f01b?auto=format&fit=crop&q=80&w=400", // Snacks
+            "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&q=80&w=400", // Electro
+        ];
+        
+        const RETAIL_PRODUCTS = Array.from({ length: 40 }).map((_, i) => ({
+            id: 1000 + i,
+            name: `Producto Retail Premium ${i + 1}`,
+            category: RETAIL_CATEGORIES[i % 4],
+            price: parseFloat((Math.random() * 40 + 2).toFixed(2)),
+            image: RETAIL_IMAGES[i % 4]
+        }));
+
+        function App() {
+            const [currentView, setCurrentView] = useState('landing'); 
+            const [currentUser, setCurrentUser] = useState(null); 
+            const [userCoins, setUserCoins] = useState(150); // Monedas iniciales
+
+            const [selectedProduct, setSelectedProduct] = useState(null);
+            const [productQuantity, setProductQuantity] = useState(1);
+            const [cart, setCart] = useState([]);
+            
+            const [showStoreBanner, setShowStoreBanner] = useState(false);
+            const [scheduleModalItem, setScheduleModalItem] = useState(null);
+            const [checkoutStep, setCheckoutStep] = useState(null); 
+            const [showAuthModal, setShowAuthModal] = useState(false);
+            
+            const [hasTriggeredOOS, setHasTriggeredOOS] = useState(false);
+            const [showOOSModal, setShowOOSModal] = useState(false);
+            const [oosItem, setOosItem] = useState(null);
+            const [showOOSForm, setShowOOSForm] = useState(false);
+            
+            const [showChallengeModal, setShowChallengeModal] = useState(false);
+            const [countdown, setCountdown] = useState(5);
+
+            // --- NAVEGACIÓN NATIVA ---
+            useEffect(() => {
+                if (!window.location.hash) {
+                    window.history.replaceState({ view: 'landing' }, '', '#landing');
+                } else {
+                    const hashView = window.location.hash.replace('#', '');
+                    setCurrentView(hashView);
+                }
+
+                const handlePopState = (e) => {
+                    if (e.state && e.state.view) {
+                        setCurrentView(e.state.view);
+                    } else {
+                        const hashView = window.location.hash.replace('#', '');
+                        setCurrentView(hashView || 'landing');
+                    }
+                };
+
+                window.addEventListener('popstate', handlePopState);
+                return () => window.removeEventListener('popstate', handlePopState);
+            }, []);
+
+            useEffect(() => {
+                setCheckoutStep(null);
+                setShowAuthModal(false);
+                setShowOOSModal(false);
+                setScheduleModalItem(null);
+                setShowChallengeModal(false);
+                
+                if (currentView === 'product' && !selectedProduct) {
+                    navigateTo('landing');
+                }
+            }, [currentView]);
+
+            const navigateTo = (view) => {
+                window.history.pushState({ view }, '', `#${view}`);
+                setCurrentView(view);
+                window.scrollTo(0, 0);
+            };
+
+            const goBack = () => { window.history.back(); };
+            const goHome = () => { navigateTo('landing'); };
+
+            // --- LÓGICA DE CARRITO Y PAGOS ---
+            const addToCart = (product, quantity = 1, redirect = false) => {
+                const existingItem = cart.find(item => item.id === product.id);
+                if (existingItem) {
+                    setCart(cart.map(item => item.id === product.id ? { ...item, quantity: item.quantity + quantity } : item));
+                } else {
+                    setCart([...cart, { ...product, quantity: quantity, subscription: null }]);
+                }
+                if (redirect) navigateTo('cart');
+                else goBack();
+            };
+
+            const addPrescriptionToCartAndGo = (items) => {
+                let newCart = [...cart];
+                items.forEach(prod => {
+                    const exist = newCart.find(i => i.id === prod.id);
+                    if (exist) exist.quantity += 1;
+                    else newCart.push({ ...prod, quantity: 1, subscription: null });
+                });
+                setCart(newCart);
+                navigateTo('cart');
+            };
+
+            const handleScheduleProduct = (item, frequency, duration) => {
+                setCart(cart.map(i => i.id === item.id ? { ...i, subscription: { frequency, duration } } : i));
+                setScheduleModalItem(null);
+            };
+
+            const removeSchedule = (itemId) => {
+                setCart(cart.map(i => i.id === itemId ? { ...i, subscription: null } : i));
+            };
+
+            const getLineBaseTotal = (item) => item.price * item.quantity;
+            const getLineFinalTotal = (item) => item.subscription ? (getLineBaseTotal(item) * 0.8) * item.subscription.duration : getLineBaseTotal(item);
+            const getLineOriginalTotalOverTime = (item) => item.subscription ? getLineBaseTotal(item) * item.subscription.duration : getLineBaseTotal(item);
+
+            const cartOriginalTotal = cart.reduce((acc, item) => acc + getLineOriginalTotalOverTime(item), 0);
+            const cartFinalTotal = cart.reduce((acc, item) => acc + getLineFinalTotal(item), 0);
+            const totalDiscount = cartOriginalTotal - cartFinalTotal;
+            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+            const handleInitiateCheckout = () => {
+                if (!hasTriggeredOOS && cart.length > 0) {
+                    setOosItem(cart[0]);
+                    setShowOOSModal(true);
+                } else {
+                    setCheckoutStep('payment');
+                }
+            };
+
+            const resolveOOS = () => {
+                setCart(cart.filter(item => item.id !== oosItem.id));
+                setHasTriggeredOOS(true);
+                setShowOOSModal(false);
+                setShowOOSForm(false);
+            };
+
+            // Temporizador de telemedicina
+            useEffect(() => {
+                let timer;
+                if (currentView === 'telemedicinaLoading' && countdown > 0) {
+                    timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+                } else if (currentView === 'telemedicinaLoading' && countdown === 0) {
+                    navigateTo('telemedicinaVideo');
+                }
+                return () => clearTimeout(timer);
+            }, [currentView, countdown]);
+
+            // --- COMPONENTES VISTAS ---
+
+            const Navbar = () => (
+                <div className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 md:px-12 py-3 flex flex-wrap md:flex-nowrap justify-between items-center shadow-sm">
+                    <div className="flex items-center gap-1 cursor-pointer transition-transform hover:scale-105" onClick={goHome}>
+                        <h1 className="font-extrabold text-3xl md:text-4xl tracking-tight">
+                            <span className="text-fybeca-blue">Fybeca</span><span className="text-fybeca-red">+</span>
+                        </h1>
+                    </div>
+                    <div className="hidden md:flex flex-1 mx-8 max-w-2xl relative">
+                        <i className="fa-solid fa-magnifying-glass absolute left-4 top-3 text-gray-400"></i>
+                        <input type="text" placeholder="¿Qué estás buscando?" className="w-full bg-fybeca-gray border border-transparent rounded-full py-2.5 pl-12 pr-4 text-sm focus:bg-white focus:border-fybeca-blue focus:outline-none focus:ring-1 focus:ring-fybeca-blue transition-all" />
+                    </div>
+                    
+                    {/* NUEVA SECCIÓN DERECHA DEL HEADER */}
+                    <div className="flex items-center gap-4 md:gap-6 mt-2 md:mt-0">
+                        {/* Iconos de contacto */}
+                        <div className="hidden lg:flex items-center gap-4 border-r border-gray-200 pr-4">
+                            <i className="fa-brands fa-whatsapp text-[#25D366] text-2xl cursor-pointer hover:scale-110 transition-transform" title="WhatsApp"></i>
+                            <i className="fa-solid fa-phone text-fybeca-blue text-xl cursor-pointer hover:scale-110 transition-transform" title="Llamada Telefónica"></i>
+                        </div>
+
+                        {currentUser ? (
+                            <div className="flex items-center gap-2 text-sm text-fybeca-dark font-bold">
+                                <div className="w-8 h-8 rounded-full bg-fybeca-blue text-white flex items-center justify-center">
+                                    {currentUser.name.charAt(0).toUpperCase()}
+                                </div>
+                                <span className="hidden md:inline">Hola, {currentUser.name}</span>
+                            </div>
+                        ) : (
+                            <div onClick={() => setShowAuthModal(true)} className="hidden md:flex items-center gap-2 text-sm text-fybeca-dark font-medium cursor-pointer hover:text-fybeca-blue">
+                                <i className="fa-regular fa-user bg-fybeca-blue text-white rounded-full p-2"></i>
+                                Crear cuenta
+                            </div>
+                        )}
+
+                        {/* Monedas y Carrito */}
+                        <div className="flex items-center gap-3">
+                            <div className="bg-fybeca-yellow/20 text-fybeca-yellow font-bold px-3 py-1.5 rounded-full flex items-center gap-2 text-sm border border-fybeca-yellow/50 shadow-sm" title="Vital Coins">
+                                <i className="fa-solid fa-coins"></i>
+                                <span>{userCoins}</span>
+                            </div>
+                            
+                            <button onClick={() => navigateTo('cart')} className="relative p-2 text-fybeca-dark hover:text-fybeca-red transition-colors flex items-center gap-2 border border-gray-200 rounded-full px-4 py-1.5 bg-white shadow-sm hover:shadow">
+                                <i className="fa-solid fa-cart-shopping text-xl"></i>
+                                {totalItems > 0 && <span className="absolute -top-2 -right-2 bg-fybeca-red text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center border-2 border-white">{totalItems}</span>}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const AuthModal = () => {
+                if (!showAuthModal) return null;
+                const [step, setStep] = useState(1);
+                const [email, setEmail] = useState('');
+                const [tempData, setTempData] = useState({});
+
+                const handleQuickRegister = () => {
+                    setCurrentUser({ name: email.split('@')[0] || 'Usuario', email });
+                    setShowAuthModal(false);
+                };
+
+                const handleFullRegister = (e) => {
+                    e.preventDefault();
+                    setCurrentUser({ name: tempData.firstName || 'Usuario', email, ...tempData });
+                    setShowAuthModal(false);
+                };
+
+                return (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 fade-in">
+                        <div className="bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl relative overflow-hidden">
+                            <button onClick={() => setShowAuthModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-fybeca-dark"><i className="fa-solid fa-xmark text-xl"></i></button>
+                            
+                            {step === 1 ? (
+                                <div className="fade-in">
+                                    <h3 className="text-2xl font-bold text-fybeca-dark mb-2">Crear Cuenta</h3>
+                                    <p className="text-gray-500 mb-6 text-sm">Ingresa para gestionar tus compras y recetas.</p>
+                                    <div className="space-y-4 mb-6">
+                                        <input type="email" placeholder="Correo electrónico" value={email} onChange={e=>setEmail(e.target.value)} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                                        <input type="password" placeholder="Contraseña" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                                    </div>
+                                    <div className="space-y-3">
+                                        <button onClick={() => setStep(2)} className="w-full bg-fybeca-red text-white font-bold py-3 rounded-xl hover:bg-[#cc0018] transition-colors shadow-sm text-sm">
+                                            Registrar mis datos para compras rápidas
+                                        </button>
+                                        <button onClick={handleQuickRegister} className="w-full bg-white border border-fybeca-blue text-fybeca-blue font-bold py-3 rounded-xl hover:bg-blue-50 transition-colors text-sm">
+                                            Registrar usuario e ir al home
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <form onSubmit={handleFullRegister} className="fade-in">
+                                    <h3 className="text-2xl font-bold text-fybeca-dark mb-2">Datos de Compra</h3>
+                                    <p className="text-gray-500 mb-4 text-sm">Estos datos se autocompletarán al pagar.</p>
+                                    <div className="space-y-3 mb-6 max-h-[50vh] overflow-y-auto pr-2">
+                                        <input type="text" placeholder="Nombres" onChange={e => setTempData({...tempData, firstName: e.target.value})} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-sm" />
+                                        <input type="text" placeholder="Apellidos" onChange={e => setTempData({...tempData, lastName: e.target.value})} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-sm" />
+                                        <input type="text" placeholder="N° de Identificación (Cédula/RUC)" onChange={e => setTempData({...tempData, idNumber: e.target.value})} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-sm" />
+                                        <div className="pt-2 border-t border-gray-100">
+                                            <p className="text-xs font-bold text-gray-500 mb-2 uppercase">Tarjeta Frecuente</p>
+                                            <input type="text" placeholder="Número de Tarjeta" onChange={e => setTempData({...tempData, cardNumber: e.target.value})} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 mb-3 focus:border-fybeca-blue focus:outline-none text-sm" />
+                                            <div className="flex gap-3">
+                                                <input type="text" placeholder="MM/AA" className="w-1/2 bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-sm" />
+                                                <input type="text" placeholder="CVC" className="w-1/2 bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-sm" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="submit" className="w-full bg-fybeca-blue text-white font-bold py-3 rounded-xl hover:bg-[#002f8f] transition-colors shadow-md">
+                                        Guardar y continuar
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            const LandingView = () => (
+                <div className="flex flex-col items-center justify-center min-h-[80vh] p-6 max-w-6xl mx-auto space-y-8 md:space-y-12 fade-in">
+                    <div className="text-center mb-4">
+                        <h2 className="text-3xl md:text-5xl font-bold text-fybeca-blue mb-4">¿En qué te podemos ayudar hoy?</h2>
+                        <p className="text-gray-500 md:text-lg">Selecciona tu experiencia de salud y bienestar con nosotros.</p>
+                    </div>
+                    
+                    {/* NUEVO GRID DE 4 PANELES */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 w-full gap-6">
+                        <button onClick={() => navigateTo('store')} className="bg-white hover:bg-fybeca-gray border border-fybeca-border rounded-2xl p-6 flex flex-col items-center gap-4 transition-all transform hover:scale-[1.02] shadow-sm hover:shadow-md text-center">
+                            <div className="bg-fybeca-red/10 p-5 rounded-full mb-2"><i className="fa-solid fa-pills text-4xl text-fybeca-red"></i></div>
+                            <h3 className="text-xl font-bold text-fybeca-dark">Farmacia y Cuidado</h3>
+                            <p className="text-gray-500 text-sm">Explora medicinas y agenda compras.</p>
+                        </button>
+                        
+                        <button onClick={() => { setCountdown(5); navigateTo('telemedicinaForm'); }} className="bg-fybeca-blue hover:bg-[#002f8f] rounded-2xl p-6 flex flex-col items-center gap-4 transition-all transform hover:scale-[1.02] shadow-md text-center">
+                            <div className="bg-white/20 p-5 rounded-full mb-2"><i className="fa-solid fa-user-doctor text-4xl text-white"></i></div>
+                            <h3 className="text-xl font-bold text-white">Cita Médica Express</h3>
+                            <p className="text-blue-100 text-sm">Consulta en video, rápido y receta directa.</p>
+                        </button>
+
+                        <button onClick={() => navigateTo('retailStore')} className="bg-white hover:bg-fybeca-gray border border-fybeca-border rounded-2xl p-6 flex flex-col items-center gap-4 transition-all transform hover:scale-[1.02] shadow-sm hover:shadow-md text-center">
+                            <div className="bg-fybeca-green/10 p-5 rounded-full mb-2"><i className="fa-solid fa-basket-shopping text-4xl text-fybeca-green"></i></div>
+                            <h3 className="text-xl font-bold text-fybeca-dark">Compras Generales</h3>
+                            <p className="text-gray-500 text-sm">Supermercado, hogar y electrodomésticos.</p>
+                        </button>
+
+                        <button onClick={() => navigateTo('social')} className="bg-white hover:bg-fybeca-gray border border-fybeca-border rounded-2xl p-6 flex flex-col items-center gap-4 transition-all transform hover:scale-[1.02] shadow-sm hover:shadow-md text-center">
+                            <div className="bg-fybeca-yellow/20 p-5 rounded-full mb-2"><i className="fa-solid fa-users text-4xl text-fybeca-yellow"></i></div>
+                            <h3 className="text-xl font-bold text-fybeca-dark">Social</h3>
+                            <p className="text-gray-500 text-sm">Blogs, Lives interactivos y recompensas.</p>
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const StoreView = () => (
+                <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 pb-24 fade-in">
+                    <div className="w-full bg-gradient-to-r from-fybeca-blue via-fybeca-blue to-fybeca-red rounded-3xl overflow-hidden mb-8 shadow-sm flex flex-col md:flex-row relative min-h-[200px]">
+                        <div className="md:w-1/2 p-8 md:p-12 flex flex-col justify-center z-10 relative">
+                            <h2 className="text-white font-bold text-3xl md:text-5xl leading-tight mb-6 drop-shadow-sm">Tu farmacia de<br/>confianza, a un clic</h2>
+                            <button className="bg-fybeca-red hover:bg-[#cc0018] text-white font-bold py-3 px-8 rounded-full w-max shadow-md transition-colors">Ver ofertas</button>
+                        </div>
+                        <div className="absolute top-0 bottom-0 right-0 w-2/3 md:w-1/2 bg-fybeca-red rounded-l-full shadow-[-20px_0_30px_rgba(0,0,0,0.1)] z-0"></div>
+                        <div className="hidden md:block absolute right-12 bottom-0 top-0 w-[400px] z-10 bg-[url('https://images.unsplash.com/photo-1576602976047-174e57a47881?auto=format&fit=crop&q=80&w=600')] bg-cover bg-center rounded-l-full opacity-90 mix-blend-luminosity"></div>
+                    </div>
+
+                    {showStoreBanner && (
+                        <div className="bg-fybeca-yellow text-fybeca-dark font-bold p-4 rounded-xl text-center mb-6 shadow-sm border border-yellow-400 fade-in flex items-center justify-center gap-3">
+                            <i className="fa-solid fa-star text-fybeca-red text-xl"></i>
+                            Recuerda que comprando en Fybeca+ obtienes muchos beneficios y descuentos especiales.
+                        </div>
+                    )}
+                    
+                    <h2 className="text-fybeca-dark font-bold text-xl md:text-2xl mb-6">Medicinas y Cuidado Personal</h2>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                        {PRODUCTS.map(product => (
+                            <div key={product.id} onClick={() => { setSelectedProduct(product); setProductQuantity(1); navigateTo('product'); }} className="bg-white border border-fybeca-border rounded-2xl overflow-hidden hover:shadow-lg transition-all cursor-pointer transform hover:-translate-y-1 flex flex-col group">
+                                <div className="relative">
+                                    <img src={product.image} alt={product.name} className="w-full h-40 md:h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
+                                    <button className="absolute bottom-3 right-3 bg-white w-10 h-10 rounded-full shadow-md flex items-center justify-center text-fybeca-red hover:bg-fybeca-red hover:text-white transition"><i className="fa-solid fa-plus"></i></button>
+                                </div>
+                                <div className="p-4 flex-1 flex flex-col">
+                                    <p className="text-xs text-gray-400 mb-1">{product.category}</p>
+                                    <h3 className="text-fybeca-dark font-semibold text-sm md:text-base mb-2 line-clamp-2 flex-1 group-hover:text-fybeca-blue transition-colors">{product.name}</h3>
+                                    <p className="text-xl md:text-2xl font-extrabold text-fybeca-blue">${product.price.toFixed(2)}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // NUEVA VISTA: Compras Generales (Retail Store)
+            const RetailStoreView = () => (
+                <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 pb-24 fade-in">
+                    <button onClick={goHome} className="flex items-center gap-2 text-gray-500 hover:text-fybeca-blue mb-4 transition-colors font-medium">
+                        <i className="fa-solid fa-arrow-left"></i> Volver al inicio
+                    </button>
+                    
+                    <div className="w-full bg-gradient-to-r from-fybeca-green via-[#008f45] to-teal-500 rounded-3xl overflow-hidden mb-8 shadow-sm flex flex-col md:flex-row relative min-h-[200px]">
+                        <div className="md:w-1/2 p-8 md:p-12 flex flex-col justify-center z-10 relative">
+                            <h2 className="text-white font-bold text-3xl md:text-5xl leading-tight mb-6 drop-shadow-sm">Catálogo<br/>Expandido</h2>
+                            <p className="text-white text-lg mb-6">Todo para tu hogar y despensa en un solo lugar.</p>
+                        </div>
+                        <div className="absolute top-0 bottom-0 right-0 w-2/3 md:w-1/2 bg-teal-500 rounded-l-full shadow-[-20px_0_30px_rgba(0,0,0,0.1)] z-0"></div>
+                        <div className="hidden md:block absolute right-12 bottom-0 top-0 w-[400px] z-10 bg-[url('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=600')] bg-cover bg-center rounded-l-full opacity-90 mix-blend-luminosity"></div>
+                    </div>
+                    
+                    <h2 className="text-fybeca-dark font-bold text-xl md:text-2xl mb-6">Productos de Consumo Masivo</h2>
+                    {/* Cuadrícula de 4 columnas (10 filas = 40 productos) */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                        {RETAIL_PRODUCTS.map(product => (
+                            <div key={product.id} onClick={() => { setSelectedProduct(product); setProductQuantity(1); navigateTo('product'); }} className="bg-white border border-fybeca-border rounded-2xl overflow-hidden hover:shadow-lg transition-all cursor-pointer transform hover:-translate-y-1 flex flex-col group">
+                                <div className="relative">
+                                    <img src={product.image} alt={product.name} className="w-full h-32 md:h-40 object-cover group-hover:scale-105 transition-transform duration-300" />
+                                    <button className="absolute bottom-3 right-3 bg-white w-8 h-8 rounded-full shadow-md flex items-center justify-center text-fybeca-green hover:bg-fybeca-green hover:text-white transition"><i className="fa-solid fa-plus text-sm"></i></button>
+                                </div>
+                                <div className="p-4 flex-1 flex flex-col">
+                                    <p className="text-xs text-gray-400 mb-1">{product.category}</p>
+                                    <h3 className="text-fybeca-dark font-semibold text-sm mb-2 line-clamp-2 flex-1 group-hover:text-fybeca-blue transition-colors">{product.name}</h3>
+                                    <div className="flex justify-between items-center mt-auto">
+                                        <p className="text-lg md:text-xl font-extrabold text-fybeca-dark">${product.price.toFixed(2)}</p>
+                                        <span className="text-[10px] bg-fybeca-yellow/20 text-fybeca-yellow font-bold px-2 py-1 rounded">Recomendado</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // NUEVA VISTA: Social y Comunidad
+            const SocialView = () => {
+                const [activeTab, setActiveTab] = useState('blog');
+
+                const handleAcceptChallenge = () => {
+                    setUserCoins(prev => prev + 50);
+                    alert("¡Reto aceptado! Has ganado 50 Vital Coins 🎉");
+                    setShowChallengeModal(false);
+                };
+
+                return (
+                    <div className="p-4 md:p-8 max-w-7xl mx-auto pb-24 fade-in">
+                        <button onClick={goHome} className="flex items-center gap-2 text-gray-500 hover:text-fybeca-blue mb-6 transition-colors font-medium">
+                            <i className="fa-solid fa-arrow-left"></i> Volver al inicio
+                        </button>
+                        
+                        <div className="flex flex-col md:flex-row gap-6 h-full min-h-[70vh]">
+                            {/* Sidebar Menú */}
+                            <div className="md:w-1/4 bg-white rounded-3xl border border-fybeca-border p-4 shadow-sm h-max sticky top-24">
+                                <h3 className="text-xl font-bold text-fybeca-dark mb-6 px-2">Comunidad Social</h3>
+                                <div className="space-y-2">
+                                    <button onClick={() => setActiveTab('blog')} className={`w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl transition-colors font-medium ${activeTab === 'blog' ? 'bg-fybeca-blue text-white shadow-md' : 'text-gray-600 hover:bg-gray-100'}`}>
+                                        <i className="fa-solid fa-file-lines w-5"></i> Blog y Notas
+                                    </button>
+                                    <button onClick={() => setActiveTab('lives')} className={`w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl transition-colors font-medium ${activeTab === 'lives' ? 'bg-fybeca-blue text-white shadow-md' : 'text-gray-600 hover:bg-gray-100'}`}>
+                                        <i className="fa-solid fa-play w-5"></i> Lives y Contenidos
+                                    </button>
+                                    <button onClick={() => setShowChallengeModal(true)} className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl transition-colors font-medium text-gray-600 hover:bg-gray-100 border border-transparent hover:border-fybeca-yellow">
+                                        <i className="fa-solid fa-trophy w-5 text-fybeca-yellow"></i> Retos y Recompensas
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Contenido Principal */}
+                            <div className="md:w-3/4 flex flex-col">
+                                {activeTab === 'blog' && (
+                                    <div className="flex flex-col lg:flex-row gap-6 w-full h-full fade-in">
+                                        {/* Documento Word */}
+                                        <div className="lg:w-2/3 word-doc rounded-xl overflow-y-auto">
+                                            <h1 className="font-serif text-3xl font-bold text-gray-800 mb-4 border-b pb-2">Los pilares de una Nutrición Preventiva</h1>
+                                            <p className="font-serif text-gray-600 text-sm mb-6 uppercase tracking-widest">Escrito por: Dr. Albuja</p>
+                                            <div className="font-serif text-gray-700 leading-relaxed space-y-4 text-justify">
+                                                <p>En el ajetreo de la vida moderna, a menudo olvidamos que nuestro cuerpo es el único vehículo que tenemos para recorrerla. La nutrición preventiva no se trata de dietas restrictivas ni de castigos, sino de una inversión a largo plazo en nuestro bienestar integral.</p>
+                                                <p><strong>1. El poder de la hidratación:</strong> Antes de considerar cualquier suplemento, asegúrate de beber al menos 2 litros de agua diarios. El agua es el combustible que permite la oxigenación celular y la limpieza de toxinas.</p>
+                                                <p><strong>2. Micronutrientes esenciales:</strong> Vitaminas como la C y la D, sumadas a minerales como el Zinc, juegan un rol fundamental en la respuesta de nuestro sistema inmunológico frente a agentes externos. Incorporar frutas cítricas y frutos secos es el primer paso.</p>
+                                                <p><strong>3. Escucha a tu cuerpo:</strong> La fatiga crónica y el estrés mental suelen ser señales de alerta de que nos faltan nutrientes. No esperes a enfermar para cuidarte. <em>Fybeca+</em> está aquí para acompañarte en cada paso de esta transición hacia un estilo de vida proactivo.</p>
+                                                <p>La salud no es un destino, es un hábito diario.</p>
+                                            </div>
+                                        </div>
+                                        {/* Chat en Vivo */}
+                                        <div className="lg:w-1/3 bg-white rounded-3xl border border-fybeca-border shadow-sm flex flex-col overflow-hidden h-[500px]">
+                                            <div className="bg-fybeca-blue p-4 text-white font-bold flex justify-between items-center">
+                                                <span><i className="fa-solid fa-comments"></i> Chat en Vivo</span>
+                                                <span className="text-xs bg-red-500 px-2 py-1 rounded-full animate-pulse">● En línea (124)</span>
+                                            </div>
+                                            <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-gray-50">
+                                                <div className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500">María P.</span><div className="bg-white p-2 rounded-lg rounded-tl-none border border-gray-200 text-sm shadow-sm w-max max-w-[85%]">¡Excelente artículo, doctor!</div></div>
+                                                <div className="flex flex-col gap-1"><span className="text-xs font-bold text-gray-500">Carlos R.</span><div className="bg-white p-2 rounded-lg rounded-tl-none border border-gray-200 text-sm shadow-sm w-max max-w-[85%]">¿Recomienda algún suplemento de Zinc en específico?</div></div>
+                                                <div className="flex flex-col gap-1 items-end"><span className="text-xs font-bold text-fybeca-blue">Dr. Albuja ✔️</span><div className="bg-fybeca-blue/10 p-2 rounded-lg rounded-tr-none border border-fybeca-blue/20 text-sm shadow-sm w-max max-w-[85%] text-fybeca-dark">Hola Carlos, en la tienda puedes encontrar la marca Suncare, muy recomendada.</div></div>
+                                            </div>
+                                            <div className="p-3 border-t border-gray-200 bg-white flex gap-2">
+                                                <input type="text" placeholder="Escribe un mensaje..." className="flex-1 bg-fybeca-gray rounded-full px-4 py-2 focus:outline-none focus:ring-1 focus:ring-fybeca-blue text-sm" />
+                                                <button className="bg-fybeca-blue text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-[#002f8f] transition"><i className="fa-solid fa-paper-plane text-sm"></i></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {activeTab === 'lives' && (
+                                    <div className="fade-in">
+                                        <h2 className="text-2xl font-bold text-fybeca-dark mb-6">Próximos Lives y Contenido Exclusivo</h2>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                            {/* Video 1 */}
+                                            <div className="bg-white rounded-2xl overflow-hidden border border-fybeca-border shadow-sm group cursor-pointer">
+                                                <div className="relative h-40">
+                                                    <img src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&q=80&w=400" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/20 transition-all">
+                                                        <i className="fa-solid fa-circle-play text-5xl text-white/90 drop-shadow-md group-hover:scale-110 transition-transform"></i>
+                                                    </div>
+                                                    <span className="absolute top-2 left-2 bg-red-600 text-white text-xs font-bold px-2 py-1 rounded animate-pulse">EN VIVO</span>
+                                                </div>
+                                                <div className="p-4">
+                                                    <h4 className="font-bold text-fybeca-dark mb-1">Diabetes: Mitos y Verdades</h4>
+                                                    <p className="text-sm text-gray-500">Con el Dr. Albuja</p>
+                                                </div>
+                                            </div>
+                                            {/* Video 2 */}
+                                            <div className="bg-white rounded-2xl overflow-hidden border border-fybeca-border shadow-sm group cursor-pointer">
+                                                <div className="relative h-40">
+                                                    <img src="https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&q=80&w=400" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/20 transition-all">
+                                                        <i className="fa-solid fa-circle-play text-5xl text-white/90 drop-shadow-md group-hover:scale-110 transition-transform"></i>
+                                                    </div>
+                                                </div>
+                                                <div className="p-4">
+                                                    <h4 className="font-bold text-fybeca-dark mb-1">Rutina Skincare de Noche</h4>
+                                                    <p className="text-sm text-gray-500">Dermatóloga Invitada</p>
+                                                </div>
+                                            </div>
+                                            {/* Video 3 */}
+                                            <div className="bg-white rounded-2xl overflow-hidden border border-fybeca-border shadow-sm group cursor-pointer">
+                                                <div className="relative h-40">
+                                                    <img src="https://images.unsplash.com/photo-1505576399279-565b52d4ac71?auto=format&fit=crop&q=80&w=400" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/20 transition-all">
+                                                        <i className="fa-solid fa-circle-play text-5xl text-white/90 drop-shadow-md group-hover:scale-110 transition-transform"></i>
+                                                    </div>
+                                                </div>
+                                                <div className="p-4">
+                                                    <h4 className="font-bold text-fybeca-dark mb-1">Salud Cardiovascular</h4>
+                                                    <p className="text-sm text-gray-500">Prevención y cuidados</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Modal de Retos */}
+                        {showChallengeModal && (
+                            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 fade-in">
+                                <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl text-center relative overflow-hidden">
+                                    <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-fybeca-yellow to-fybeca-red"></div>
+                                    <div className="w-20 h-20 bg-fybeca-yellow/20 text-fybeca-yellow rounded-full flex items-center justify-center mx-auto mb-4 mt-2">
+                                        <i className="fa-solid fa-trophy text-4xl"></i>
+                                    </div>
+                                    <h3 className="text-2xl font-black text-fybeca-dark mb-2">¡Nuevo Reto Disponible!</h3>
+                                    <p className="text-gray-600 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100 text-lg">
+                                        Tu reto de hoy es: <strong>"Darle like a nuestro último video en Instagram"</strong>.
+                                    </p>
+                                    <p className="text-sm font-bold text-fybeca-green mb-6 animate-pulse">Recompensa: +50 Vital Coins 💰</p>
+                                    
+                                    <div className="flex gap-3">
+                                        <button onClick={() => setShowChallengeModal(false)} className="flex-1 border border-gray-300 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-50 transition-colors">Rechazar</button>
+                                        <button onClick={handleAcceptChallenge} className="flex-1 bg-fybeca-blue text-white font-bold py-3 rounded-xl hover:bg-[#002f8f] transition-colors shadow-md">Aceptar Reto</button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            const ProductView = () => (
+                <div className="pb-24 max-w-6xl mx-auto md:p-8 mt-4 fade-in">
+                    <button onClick={goBack} className="hidden md:flex items-center gap-2 text-gray-500 hover:text-fybeca-blue mb-6 transition-colors font-medium">
+                        <i className="fa-solid fa-arrow-left"></i> Volver al catálogo
+                    </button>
+                    <div className="flex flex-col md:flex-row gap-8 bg-white md:rounded-3xl md:border md:border-fybeca-border md:p-8 shadow-sm">
+                        <div className="relative md:w-1/2 h-64 md:h-[500px] bg-fybeca-gray md:rounded-2xl overflow-hidden flex items-center justify-center">
+                            {selectedProduct && <img src={selectedProduct.image} alt={selectedProduct.name} className="w-full h-full object-cover" />}
+                            <button onClick={goBack} className="md:hidden absolute top-4 left-4 bg-white/80 w-10 h-10 rounded-full text-fybeca-dark backdrop-blur-md flex items-center justify-center shadow-md">
+                                <i className="fa-solid fa-arrow-left"></i>
+                            </button>
+                        </div>
+                        <div className="md:w-1/2 p-5 md:p-6 space-y-6 flex flex-col justify-center">
+                            {selectedProduct && (
+                                <>
+                                    <div>
+                                        <div className="flex items-center gap-2 text-fybeca-green mb-3 bg-fybeca-green/10 w-max px-3 py-1 rounded-full text-sm font-bold">
+                                            <i className="fa-solid fa-circle-check"></i><span>Stock Disponible</span>
+                                        </div>
+                                        <h2 className="text-3xl md:text-4xl font-extrabold text-fybeca-dark mb-2">{selectedProduct.name}</h2>
+                                        <p className="text-gray-500 font-medium mb-4">{selectedProduct.category}</p>
+                                        <p className="text-4xl md:text-5xl font-black text-fybeca-blue mb-6">${selectedProduct.price.toFixed(2)}</p>
+                                    </div>
+                                    <div className="flex items-center gap-4 mb-4">
+                                        <span className="text-gray-500 font-medium">Cantidad:</span>
+                                        <div className="flex items-center bg-fybeca-gray rounded-full border border-gray-200">
+                                            <button onClick={() => setProductQuantity(Math.max(1, productQuantity - 1))} className="w-10 h-10 flex items-center justify-center text-fybeca-dark hover:bg-gray-200 rounded-l-full transition-colors"><i className="fa-solid fa-minus text-sm"></i></button>
+                                            <span className="font-bold text-fybeca-dark w-8 text-center">{productQuantity}</span>
+                                            <button onClick={() => setProductQuantity(productQuantity + 1)} className="w-10 h-10 flex items-center justify-center text-fybeca-dark hover:bg-gray-200 rounded-r-full transition-colors"><i className="fa-solid fa-plus text-sm"></i></button>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => addToCart(selectedProduct, productQuantity, false)} className="w-full bg-fybeca-red text-white font-bold py-4 text-lg rounded-xl flex justify-center items-center gap-2 hover:bg-[#cc0018] transition-colors shadow-md mt-auto">
+                                        <i className="fa-solid fa-cart-plus"></i> Agregar al Carrito
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const ScheduleModal = () => {
+                if (!scheduleModalItem) return null;
+                const [freq, setFreq] = useState('1 mes');
+                const [dur, setDur] = useState(3);
+
+                return (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 fade-in">
+                        <div className="bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl">
+                            <h3 className="text-2xl font-bold text-fybeca-dark mb-2">Programar Compra</h3>
+                            <p className="text-gray-500 mb-6 text-sm">Programa <strong>{scheduleModalItem.name}</strong> y obtén <span className="text-fybeca-red font-bold">20% OFF</span> en toda la suscripción.</p>
+                            
+                            <div className="space-y-4 mb-6">
+                                <div>
+                                    <label className="block text-sm text-fybeca-dark font-bold mb-2">¿Con qué frecuencia lo necesitas?</label>
+                                    <select value={freq} onChange={e => setFreq(e.target.value)} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-fybeca-dark">
+                                        <option value="15 días">Cada 15 días</option>
+                                        <option value="1 mes">1 vez al mes</option>
+                                        <option value="2 meses">Cada 2 meses</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm text-fybeca-dark font-bold mb-2">¿Por cuánto tiempo (meses)?</label>
+                                    <input type="number" min="2" max="12" value={dur} onChange={e => setDur(parseInt(e.target.value) || 2)} className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none text-fybeca-dark" />
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3">
+                                <button onClick={() => setScheduleModalItem(null)} className="flex-1 border border-gray-300 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-50">Cancelar</button>
+                                <button onClick={() => handleScheduleProduct(scheduleModalItem, freq, dur)} className="flex-1 bg-fybeca-blue text-white font-bold py-3 rounded-xl hover:bg-[#002f8f] shadow-md">Confirmar 20% OFF</button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const CartView = () => (
+                <div className="p-5 md:p-8 max-w-6xl mx-auto pb-32 fade-in">
+                    <div className="flex items-center gap-3 mb-6">
+                        <button onClick={goBack} className="text-fybeca-blue hover:text-[#002f8f] transition-colors"><i className="fa-solid fa-arrow-left text-3xl"></i></button>
+                        <h2 className="text-3xl md:text-4xl font-extrabold text-fybeca-dark">Tu Carrito</h2>
+                    </div>
+
+                    <div className="w-full bg-fybeca-blue text-white rounded-xl p-4 flex items-center justify-center gap-3 mb-8 shadow-sm font-medium text-sm md:text-base">
+                        <i className="fa-solid fa-tags text-fybeca-yellow text-xl"></i>
+                        <span>Recuerda que al dejar programadas tus compras, obtienes <strong>descuentos especiales del 20%</strong>.</span>
+                    </div>
+
+                    {cart.length === 0 ? (
+                        <div className="text-center py-32 text-gray-400 bg-white rounded-3xl border border-fybeca-border shadow-sm">
+                            <i className="fa-solid fa-cart-shopping text-6xl mb-6 mx-auto block opacity-50"></i>
+                            <p className="text-xl">Tu carrito está vacío</p>
+                            <button onClick={() => navigateTo('landing')} className="mt-6 text-fybeca-blue font-bold underline">Explorar categorías</button>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col lg:flex-row gap-8">
+                            <div className="flex-1 bg-white rounded-3xl p-6 border border-fybeca-border shadow-sm">
+                                {cart.map((item) => (
+                                    <div key={item.id} className="flex flex-col md:flex-row gap-4 items-start md:items-center border-b border-gray-100 pb-6 mb-6 last:border-0 last:pb-0 last:mb-0">
+                                        <div className="flex items-center gap-4 w-full md:w-auto flex-1">
+                                            <img src={item.image} alt={item.name} className="w-20 h-20 rounded-xl object-cover border border-gray-100 shadow-sm" />
+                                            <div className="flex-1">
+                                                <h4 className="text-fybeca-dark text-lg font-bold mb-1 leading-tight">{item.name}</h4>
+                                                <div className="flex items-center gap-3">
+                                                    <p className="text-fybeca-blue font-black text-xl">${getLineBaseTotal(item).toFixed(2)}</p>
+                                                    <span className="text-gray-500 bg-fybeca-gray px-2 py-0.5 rounded-md text-xs font-bold border border-gray-200">Cant: {item.quantity}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="w-full md:w-auto bg-fybeca-light p-3 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
+                                            {item.subscription ? (
+                                                <div className="text-center w-full">
+                                                    <p className="text-fybeca-green text-xs font-bold mb-1"><i className="fa-solid fa-check-circle"></i> Programado ({item.subscription.frequency})</p>
+                                                    <p className="text-xs text-gray-500 mb-2">Por {item.subscription.duration} meses</p>
+                                                    <div className="bg-fybeca-green/10 text-fybeca-green rounded-lg py-1 px-3 inline-block mb-2 font-bold text-sm">-20% OFF Aplicado</div>
+                                                    <button onClick={() => removeSchedule(item.id)} className="block w-full text-xs text-red-500 hover:underline">Quitar programa</button>
+                                                </div>
+                                            ) : (
+                                                <button onClick={() => setScheduleModalItem(item)} className="w-full text-sm font-bold text-fybeca-blue border border-fybeca-blue py-2 px-4 rounded-lg hover:bg-fybeca-blue hover:text-white transition-colors flex items-center justify-center gap-2">
+                                                    <i className="fa-regular fa-calendar-plus"></i> Programar Compra
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="lg:w-[400px]">
+                                <div className="bg-white rounded-3xl p-6 border border-fybeca-border shadow-sm sticky top-24">
+                                    <h3 className="text-xl font-bold text-fybeca-dark mb-4 border-b border-gray-100 pb-4">Resumen</h3>
+                                    <div className="flex justify-between text-gray-500 mb-3"><span>Valor Base ({totalItems} items)</span><span>${cartOriginalTotal.toFixed(2)}</span></div>
+                                    {totalDiscount > 0 && <div className="flex justify-between text-fybeca-green font-bold mb-3"><span>Ahorro por Programación</span><span>-${totalDiscount.toFixed(2)}</span></div>}
+                                    <div className="flex justify-between text-gray-500 mb-6 border-b border-gray-100 pb-6"><span>Envío</span><span className="text-fybeca-green font-bold">GRATIS</span></div>
+                                    <div className="flex justify-between items-center text-2xl mb-6"><span className="font-bold text-fybeca-dark">Total</span><span className="font-black text-fybeca-blue">${cartFinalTotal.toFixed(2)}</span></div>
+                                    <button onClick={handleInitiateCheckout} className="w-full bg-fybeca-red text-white font-bold py-4 rounded-xl text-lg hover:bg-[#cc0018] transition-colors shadow-md">
+                                        Pagar Pedido
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <ScheduleModal />
+                    
+                    {showOOSModal && oosItem && (
+                        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 fade-in">
+                            <div className="bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl text-center">
+                                <div className="w-16 h-16 bg-red-100 text-fybeca-red rounded-full flex items-center justify-center mx-auto mb-4"><i className="fa-solid fa-triangle-exclamation text-2xl"></i></div>
+                                <h3 className="text-xl font-bold text-fybeca-dark mb-2">¡Producto sin stock!</h3>
+                                <p className="text-gray-500 mb-4 text-sm">Lo sentimos mucho, al momento nos hemos quedado sin stock de <strong>{oosItem.name}</strong>.</p>
+                                
+                                {!showOOSForm ? (
+                                    <div className="space-y-3 mt-6">
+                                        <button onClick={() => setShowOOSForm(true)} className="w-full bg-fybeca-blue text-white font-bold py-3 rounded-xl hover:bg-[#002f8f] shadow-md text-sm">Recordarme cuando haya producto</button>
+                                        <button onClick={resolveOOS} className="w-full bg-white border border-gray-300 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-50 text-sm">No deseo un recordatorio (Eliminar y Pagar)</button>
+                                    </div>
+                                ) : (
+                                    <form onSubmit={(e) => { e.preventDefault(); alert("Te avisaremos apenas tengamos stock."); resolveOOS(); }} className="space-y-3 mt-6 text-left fade-in">
+                                        <p className="text-xs font-bold text-fybeca-blue uppercase mb-2">Déjanos tus datos</p>
+                                        <input required type="text" placeholder="Nombre y Apellido" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-2 px-3 focus:outline-none text-sm" />
+                                        <input required type="email" placeholder="Correo electrónico" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-2 px-3 focus:outline-none text-sm" />
+                                        <input required type="tel" placeholder="Número de celular" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-2 px-3 focus:outline-none text-sm" />
+                                        <div className="flex gap-2 mt-4">
+                                            <button type="button" onClick={() => setShowOOSForm(false)} className="flex-1 border border-gray-300 text-gray-600 font-bold py-2 rounded-xl text-sm">Atrás</button>
+                                            <button type="submit" className="flex-1 bg-fybeca-red text-white font-bold py-2 rounded-xl text-sm shadow-md">Avisarme</button>
+                                        </div>
+                                    </form>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+
+            const CheckoutFlow = () => {
+                if (!checkoutStep) return null;
+                const [pickupAddress, setPickupAddress] = useState('');
+
+                const renderPaymentStep = () => (
+                    <div className="md:w-1/2 p-6 md:p-8 border-b md:border-b-0 md:border-r border-gray-200 bg-white fade-in flex flex-col h-full">
+                        <h3 className="text-2xl font-bold text-fybeca-dark mb-6 flex items-center gap-2"><i className="fa-regular fa-credit-card text-fybeca-blue"></i> Datos de Pago</h3>
+                        <form onSubmit={(e) => { e.preventDefault(); setCheckoutStep('pickup'); }} className="space-y-4 flex-1 flex flex-col">
+                            <div>
+                                <h4 className="font-bold text-sm text-gray-500 uppercase tracking-wider mb-2">Tarjeta de Crédito / Débito</h4>
+                                <input required type="text" defaultValue={currentUser?.cardNumber || ''} placeholder="Número de Tarjeta" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none mb-4" />
+                                <div className="flex gap-4 mb-4">
+                                    <input required type="text" placeholder="MM/AA" className="w-1/2 bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                                    <input required type="text" placeholder="CVC" className="w-1/2 bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                                </div>
+                                <input required type="text" defaultValue={currentUser?.firstName ? `${currentUser.firstName} ${currentUser.lastName}` : ''} placeholder="Nombre en la tarjeta" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                            </div>
+                            
+                            <div className="mt-4">
+                                <h4 className="font-bold text-sm text-gray-500 uppercase tracking-wider mb-2">Datos de Facturación</h4>
+                                <input required type="text" defaultValue={currentUser?.firstName ? `${currentUser.firstName} ${currentUser.lastName}` : ''} placeholder="Nombres Completos / Razón Social" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none mb-4" />
+                                <input required type="text" defaultValue={currentUser?.idNumber || ''} placeholder="Cédula / RUC" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                            </div>
+                            
+                            <button type="submit" className="w-full bg-fybeca-blue text-white font-bold py-4 rounded-xl text-lg hover:bg-[#002f8f] transition-colors shadow-md mt-auto pt-6">
+                                Continuar a Retiro <i className="fa-solid fa-arrow-right ml-2"></i>
+                            </button>
+                        </form>
+                    </div>
+                );
+
+                const renderPickupStep = () => (
+                    <div className="md:w-1/2 p-6 md:p-8 bg-white fade-in flex flex-col h-full">
+                        <h3 className="text-2xl font-bold text-fybeca-dark mb-2 flex items-center gap-2">
+                            <i className="fa-solid fa-location-dot text-fybeca-red"></i> Datos de Retiro
+                        </h3>
+                        <p className="text-sm text-gray-500 mb-6 bg-blue-50 text-blue-800 p-3 rounded-lg border border-blue-100">
+                            <i className="fa-solid fa-circle-info mr-1"></i> La ubicación se utilizará solo para buscar la farmacia más cercana a tu dirección de domicilio.
+                        </p>
+
+                        <div className="space-y-4 flex-1 flex flex-col">
+                            <input required type="text" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder="Ingresa tu dirección de domicilio" className="w-full bg-fybeca-gray border border-gray-200 rounded-xl py-3 px-4 focus:border-fybeca-blue focus:outline-none" />
+                            
+                            <div className="w-full h-48 md:h-64 rounded-xl map-container relative border-2 border-gray-200 shadow-inner mt-4 overflow-hidden flex items-center justify-center">
+                                <div className="absolute top-2 right-2 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-gray-600 shadow-sm pointer-events-none">
+                                    <i className="fa-solid fa-arrows-up-down-left-right"></i> Mover pin
+                                </div>
+                                <i className="fa-solid fa-location-dot text-fybeca-red text-4xl drop-shadow-md -mt-4"></i>
+                            </div>
+
+                            {pickupAddress.length > 3 && (
+                                <div className="bg-white border-2 border-fybeca-green rounded-xl p-4 mt-4 shadow-sm fade-in flex items-start gap-3">
+                                    <i className="fa-solid fa-store text-fybeca-green text-xl mt-1"></i>
+                                    <p className="text-sm text-fybeca-dark font-medium">
+                                        La farmacia más cercana para el retiro de tu producto se encuentra ubicada en <strong>Av. Torres 1 y García Moreno.</strong>
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="mt-auto pt-6 flex gap-3">
+                                <button onClick={() => setCheckoutStep('payment')} className="px-6 border border-gray-300 text-gray-600 font-bold rounded-xl hover:bg-gray-50">Volver</button>
+                                <button onClick={() => { if(!pickupAddress) return alert("Por favor ingresa tu dirección."); setCheckoutStep('success_anim'); setTimeout(() => { setCart([]); setCheckoutStep('summary'); }, 2500); }} className="flex-1 bg-fybeca-red text-white font-bold py-4 rounded-xl text-lg hover:bg-[#cc0018] transition-colors shadow-md flex justify-center items-center gap-2">
+                                    <i className="fa-solid fa-check"></i> Finalizar Compra
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+
+                const renderSuccessAnim = () => (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-10 bg-white fade-in min-h-[400px]">
+                        <div className="w-24 h-24 bg-fybeca-green rounded-full flex items-center justify-center scale-in shadow-[0_0_30px_rgba(0,166,80,0.4)] mb-6">
+                            <i className="fa-solid fa-check text-4xl text-white"></i>
+                        </div>
+                        <h2 className="text-2xl md:text-3xl font-black text-fybeca-dark text-center fade-in">¡Tu compra ha sido realizada con éxito!</h2>
+                    </div>
+                );
+
+                const renderSummary = () => (
+                    <div className="w-full p-6 md:p-10 bg-white fade-in flex flex-col items-center">
+                        <h2 className="text-2xl font-bold text-fybeca-dark mb-6 text-center">Resumen para Retiro</h2>
+                        <div className="bg-fybeca-gray p-6 rounded-2xl border border-gray-200 w-full max-w-md shadow-sm mb-6 text-center">
+                            <p className="text-gray-500 text-sm font-bold uppercase tracking-widest mb-2">Código de Retiro</p>
+                            <p className="text-4xl font-black text-fybeca-blue mb-6 tracking-widest">FYB-882X</p>
+                            <div className="w-48 h-48 bg-white border-4 border-white shadow-md mx-auto rounded-xl flex items-center justify-center overflow-hidden mb-4 p-2">
+                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=FybecaOrder882X" alt="QR Code" className="w-full h-full mix-blend-multiply" />
+                            </div>
+                            <p className="text-sm text-gray-500">Muestra este código en ventanilla</p>
+                        </div>
+                        <div className="w-full max-w-md bg-white border border-gray-200 rounded-2xl p-5 mb-8 text-sm">
+                            <p className="font-bold text-fybeca-dark mb-2">Detalle de la compra:</p>
+                            <div className="flex justify-between text-gray-500 mb-1"><span>Lugar de retiro:</span> <span>Av. Torres 1 y García Moreno</span></div>
+                            <div className="flex justify-between text-gray-500 mb-1"><span>Total pagado:</span> <span className="font-bold text-fybeca-green">${cartFinalTotal.toFixed(2)}</span></div>
+                        </div>
+                        <button onClick={() => { setCheckoutStep(null); goHome(); }} className="bg-fybeca-blue text-white font-bold py-3 px-12 rounded-xl hover:bg-[#002f8f]">
+                            Volver al Inicio
+                        </button>
+                    </div>
+                );
+
+                return (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto py-10 fade-in">
+                        <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl flex flex-col md:flex-row overflow-hidden my-auto min-h-[500px]">
+                            {checkoutStep === 'payment' && renderPaymentStep()}
+                            {checkoutStep === 'pickup' && renderPickupStep()}
+                            {(checkoutStep === 'payment' || checkoutStep === 'pickup') && (
+                                <div className="md:w-1/2 p-6 md:p-8 bg-fybeca-light flex flex-col border-t md:border-t-0 border-gray-200 h-full">
+                                    <div className="flex justify-between items-center mb-6">
+                                        <h3 className="text-xl font-bold text-fybeca-dark">Resumen del Cobro</h3>
+                                        <button onClick={() => setCheckoutStep(null)} className="text-gray-400 hover:text-fybeca-dark md:hidden"><i className="fa-solid fa-xmark text-xl"></i></button>
+                                    </div>
+                                    <div className="flex-1 overflow-y-auto space-y-3 mb-6 pr-2 max-h-[30vh] md:max-h-full">
+                                        {cart.map(item => (
+                                            <div key={item.id} className="bg-white p-3 rounded-xl shadow-sm border border-gray-100 text-sm">
+                                                <div className="flex justify-between items-start mb-1">
+                                                    <span className="font-bold text-fybeca-dark pr-2">{item.name} <span className="text-gray-400 font-normal">x{item.quantity}</span></span>
+                                                    <span className="font-bold whitespace-nowrap">${getLineBaseTotal(item).toFixed(2)}</span>
+                                                </div>
+                                                {item.subscription && (
+                                                    <div className="text-xs bg-fybeca-yellow/20 text-yellow-800 p-2 rounded-lg mt-2">
+                                                        <div className="flex justify-between mb-1">
+                                                            <span>Programado x {item.subscription.duration} meses</span>
+                                                            <span className="line-through opacity-50">${getLineOriginalTotalOverTime(item).toFixed(2)}</span>
+                                                        </div>
+                                                        <div className="flex justify-between text-fybeca-green font-bold">
+                                                            <span>Descuento 20%</span><span>${getLineFinalTotal(item).toFixed(2)}</span>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div className="border-t border-gray-200 pt-4 space-y-2">
+                                        <div className="flex justify-between text-gray-500 text-sm"><span>Valor Original Total</span><span>${cartOriginalTotal.toFixed(2)}</span></div>
+                                        {totalDiscount > 0 && <div className="flex justify-between text-fybeca-green font-bold text-sm"><span>Ahorro Total</span><span>-${totalDiscount.toFixed(2)}</span></div>}
+                                        <div className="flex justify-between items-center mt-4">
+                                            <span className="text-lg font-bold text-fybeca-dark">Total a Cobrar Hoy</span>
+                                            <span className="text-3xl font-black text-fybeca-blue">${cartFinalTotal.toFixed(2)}</span>
+                                        </div>
+                                    </div>
+                                    {checkoutStep === 'payment' && <button onClick={() => setCheckoutStep(null)} className="w-full text-center text-gray-500 font-medium mt-6 hover:underline">Volver al carrito</button>}
+                                </div>
+                            )}
+                            {checkoutStep === 'success_anim' && renderSuccessAnim()}
+                            {checkoutStep === 'summary' && renderSummary()}
+                        </div>
+                    </div>
+                );
+            };
+
+            const TelemedicinaFormView = () => (
+                <div className="p-6 min-h-[85vh] flex flex-col justify-center max-w-lg mx-auto relative fade-in">
+                    <button onClick={goBack} className="text-gray-500 hover:text-fybeca-blue mb-6 absolute top-10 left-4"><i className="fa-solid fa-arrow-left text-2xl"></i></button>
+                    <div className="mb-6 text-center mt-8">
+                        <div className="w-16 h-16 bg-fybeca-blue/10 rounded-full flex items-center justify-center mx-auto mb-4 text-fybeca-blue"><i className="fa-solid fa-stethoscope text-3xl"></i></div>
+                        <h2 className="text-3xl font-bold text-fybeca-dark mb-2">Consulta Express</h2>
+                        <p className="text-gray-500 text-sm">Llama a un médico general ahora mismo.</p>
+                    </div>
+                    <form onSubmit={(e) => { e.preventDefault(); navigateTo('telemedicinaLoading'); }} className="space-y-3 bg-white p-6 rounded-3xl border border-fybeca-border shadow-md">
+                        <input required type="text" placeholder="Nombres y Apellidos" className="w-full bg-fybeca-gray border border-transparent text-fybeca-dark rounded-xl py-3 px-4 focus:border-fybeca-blue focus:bg-white focus:outline-none text-sm" />
+                        <input required type="email" placeholder="Correo Electrónico" className="w-full bg-fybeca-gray border border-transparent text-fybeca-dark rounded-xl py-3 px-4 focus:border-fybeca-blue focus:bg-white focus:outline-none text-sm" />
+                        <input required type="tel" placeholder="Número de Celular" className="w-full bg-fybeca-gray border border-transparent text-fybeca-dark rounded-xl py-3 px-4 focus:border-fybeca-blue focus:bg-white focus:outline-none text-sm" />
+                        <input required type="text" placeholder="Síntomas principales" className="w-full bg-fybeca-gray border border-transparent text-fybeca-dark rounded-xl py-3 px-4 focus:border-fybeca-blue focus:bg-white focus:outline-none text-sm" />
+                        <button type="submit" className="w-full bg-fybeca-blue text-white font-bold py-4 text-lg rounded-xl mt-4 hover:bg-[#002f8f] flex justify-center items-center gap-2 shadow-md">
+                            <i className="fa-solid fa-video"></i> Buscar Médico Ahora
+                        </button>
+                    </form>
+                </div>
+            );
+
+            const TelemedicinaLoadingView = () => (
+                <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center">
+                    <div className="relative w-32 h-32 mb-8 flex items-center justify-center">
+                        <i className="fa-solid fa-circle-notch text-fybeca-blue animate-spin absolute text-[100px]"></i>
+                        <span className="text-4xl font-black text-fybeca-dark">{countdown}</span>
+                    </div>
+                    <h2 className="text-3xl font-bold text-fybeca-dark mb-2">Conectando...</h2>
+                    <p className="text-gray-500">Abriendo sala segura de telemedicina.</p>
+                </div>
+            );
+
+            const TelemedicinaVideoView = () => {
+                const videoRef = useRef(null);
+                const [stream, setStream] = useState(null);
+                const [timeElapsed, setTimeElapsed] = useState(0);
+                const [prescriptions, setPrescriptions] = useState([]);
+                const [isFinished, setIsFinished] = useState(false);
+
+                const docMeds = [PRODUCTS[0], PRODUCTS[1], PRODUCTS[5]];
+
+                useEffect(() => {
+                    let mediaStream = null;
+                    navigator.mediaDevices.getUserMedia({ video: true })
+                        .then(s => {
+                            mediaStream = s;
+                            setStream(s);
+                            if (videoRef.current) videoRef.current.srcObject = s;
+                        })
+                        .catch(err => console.log("Cámara no disponible o denegada", err));
+
+                    const interval = setInterval(() => {
+                        setTimeElapsed(prev => {
+                            const newTime = prev + 1;
+                            if (newTime === 5) setPrescriptions([docMeds[0]]);
+                            if (newTime === 8) setPrescriptions([docMeds[0], docMeds[1]]);
+                            if (newTime === 11) setPrescriptions([docMeds[0], docMeds[1], docMeds[2]]);
+                            
+                            if (newTime >= 15) {
+                                clearInterval(interval);
+                                setIsFinished(true);
+                                if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+                            }
+                            return newTime;
+                        });
+                    }, 1000);
+
+                    return () => {
+                        clearInterval(interval);
+                        if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+                    };
+                }, []);
+
+                const handleEmailRecipe = () => {
+                    alert("¡Receta enviada a tu correo electrónico exitosamente!");
+                    setShowStoreBanner(true);
+                    navigateTo('store');
+                };
+
+                return (
+                    <div className="h-screen w-full bg-fybeca-dark absolute inset-0 z-50 flex flex-col md:flex-row overflow-hidden">
+                        <div className="flex-1 relative bg-black h-[50vh] md:h-screen flex items-center justify-center">
+                            {!isFinished ? (
+                                <>
+                                    <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=1200" alt="Doctor" className="w-full h-full object-cover opacity-80" />
+                                    <div className="absolute top-6 left-6 w-32 h-44 md:w-48 md:h-64 bg-gray-900 rounded-2xl border-4 border-fybeca-blue overflow-hidden shadow-2xl">
+                                        {stream ? (
+                                            <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover transform scale-x-[-1]"></video>
+                                        ) : (
+                                            <div className="w-full h-full flex items-center justify-center text-gray-500 text-xs text-center p-2">Sin cámara</div>
+                                        )}
+                                    </div>
+                                    <div className="absolute top-6 right-6 bg-red-600 px-3 py-1 rounded-full flex items-center gap-2 text-white font-bold text-sm shadow-md animate-pulse">
+                                        <div className="w-2 h-2 bg-white rounded-full"></div> 00:{timeElapsed.toString().padStart(2, '0')}
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="text-center fade-in">
+                                    <i className="fa-solid fa-video-slash text-6xl text-gray-500 mb-4"></i>
+                                    <h2 className="text-4xl font-black text-white tracking-widest">CONSULTA TERMINADA</h2>
+                                </div>
+                            )}
+                        </div>
+                        <div className="bg-white md:w-[450px] md:h-screen flex flex-col shadow-[-10px_0_30px_rgba(0,0,0,0.2)] z-10">
+                            <div className="p-6 border-b border-gray-100 bg-fybeca-light flex items-center gap-3">
+                                <div className="bg-fybeca-blue text-white w-10 h-10 flex items-center justify-center rounded-full"><i className="fa-solid fa-file-medical text-lg"></i></div>
+                                <div>
+                                    <h3 className="font-bold text-fybeca-dark">Receta Médica en Vivo</h3>
+                                    <p className="text-xs text-gray-500">Dr. Martínez - Medicina General</p>
+                                </div>
+                            </div>
+                            <div className="flex-1 p-6 overflow-y-auto bg-gray-50 space-y-4">
+                                {prescriptions.map((prod, idx) => (
+                                    <div key={idx} className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center gap-4 fade-in">
+                                        <img src={prod.image} className="w-12 h-12 rounded-lg object-cover" />
+                                        <div>
+                                            <p className="font-bold text-sm text-fybeca-dark leading-tight">{prod.name}</p>
+                                            <p className="text-xs text-fybeca-green mt-1 font-semibold">Añadido por el doctor</p>
+                                        </div>
+                                    </div>
+                                ))}
+                                {!isFinished && prescriptions.length < 3 && (
+                                    <div className="text-center py-4 opacity-50">
+                                        <i className="fa-solid fa-pen text-fybeca-blue animate-bounce"></i>
+                                        <p className="text-xs text-fybeca-dark mt-2 font-medium">El doctor está escribiendo la receta...</p>
+                                    </div>
+                                )}
+                            </div>
+                            {isFinished && (
+                                <div className="p-6 bg-white border-t border-gray-100 space-y-3 fade-in">
+                                    <button onClick={() => addPrescriptionToCartAndGo(prescriptions)} className="w-full bg-fybeca-red hover:bg-[#cc0018] text-white font-bold py-4 rounded-xl text-sm flex flex-col items-center justify-center shadow-md transition-transform transform hover:-translate-y-1">
+                                        <span className="flex items-center gap-2"><i className="fa-solid fa-bag-shopping text-lg"></i> Obtener receta con Fybeca+</span>
+                                        <span className="text-[10px] font-normal opacity-90 mt-1">(Aprovecha nuestros descuentos al programar)</span>
+                                    </button>
+                                    <button onClick={handleEmailRecipe} className="w-full bg-white border-2 border-fybeca-blue text-fybeca-blue font-bold py-3 rounded-xl text-sm hover:bg-blue-50 transition-colors">
+                                        Obtener receta por correo electrónico
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen font-sans text-fybeca-dark relative selection:bg-fybeca-blue selection:text-white">
+                    {currentView !== 'telemedicinaVideo' && <Navbar />}
+                    <main className="h-full w-full">
+                        {currentView === 'landing' && <LandingView />}
+                        {currentView === 'store' && <StoreView />}
+                        {currentView === 'retailStore' && <RetailStoreView />}
+                        {currentView === 'social' && <SocialView />}
+                        {currentView === 'product' && selectedProduct && <ProductView />}
+                        {currentView === 'cart' && <CartView />}
+                        {currentView === 'telemedicinaForm' && <TelemedicinaFormView />}
+                        {currentView === 'telemedicinaLoading' && <TelemedicinaLoadingView />}
+                        {currentView === 'telemedicinaVideo' && <TelemedicinaVideoView />}
+                        
+                        <CheckoutFlow />
+                        <AuthModal />
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
